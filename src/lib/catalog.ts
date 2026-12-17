@@ -42,4 +42,12 @@ export const SCRIPTS: ScriptEntry[] = [
     hostHref: "/online/host?script=tiancai",
     theme: ONLINE_META.tiancai.theme,
   },
+  {
+    id: "manzai",
+    title: ONLINE_META.manzai.title,
+    tagline: ONLINE_META.manzai.tagline,
+    playerHref: "/online/join?script=manzai",
+    hostHref: "/online/host?script=manzai",
+    theme: ONLINE_META.manzai.theme,
+  },
 ];

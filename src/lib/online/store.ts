@@ -1,5 +1,6 @@
 import { google, type sheets_v4 } from "googleapis";
 import { buildAuth, sheetsConfigured, withRetry } from "../store/sheets";
+import type { ManzaiSession } from "./manzai/game";
 import type { Broadcast, CircleState, OnlineScriptId, PokerState, Release } from "./types";
 
 /**
@@ -32,6 +33,8 @@ export interface OnlineSession {
   poker?: PokerState;
   /** 飛昇法陣（瘋兔子第三～五幕）；第一次編輯時才建立 */
   circle?: CircleState;
+  /** 滿載而歸的牌桌 */
+  manzai?: ManzaiSession;
   createdAt: string;
   updatedAt: string;
   rev: number;
@@ -194,13 +197,17 @@ class SheetsOnlineStore implements OnlineStore {
 /**
  * 每個劇本各自的試算表 ID。
  *
- * 瘋兔子與天才在左可以各用一份獨立的 Google Sheet（ONLINE_SHEET_FENGTUZ／ONLINE_SHEET_TIANCAI），
+ * 各劇本可以各用一份獨立的 Google Sheet（ONLINE_SHEET_FENGTUZ／ONLINE_SHEET_TIANCAI／ONLINE_SHEET_MANZAI），
  * 沒設就跟九爺共用 GOOGLE_SHEETS_SPREADSHEET_ID。新的試算表要把服務帳號的 email
  * 加為「編輯者」，否則會讀寫失敗。
  */
 export function onlineSheetId(script: OnlineScriptId): string {
-  const own = script === "fengtuz" ? process.env.ONLINE_SHEET_FENGTUZ : process.env.ONLINE_SHEET_TIANCAI;
-  return (own || process.env.GOOGLE_SHEETS_SPREADSHEET_ID || "").trim();
+  const own: Record<OnlineScriptId, string | undefined> = {
+    fengtuz: process.env.ONLINE_SHEET_FENGTUZ,
+    tiancai: process.env.ONLINE_SHEET_TIANCAI,
+    manzai: process.env.ONLINE_SHEET_MANZAI,
+  };
+  return (own[script] || process.env.GOOGLE_SHEETS_SPREADSHEET_ID || "").trim();
 }
 
 export function getOnlineStore(script: OnlineScriptId): OnlineStore {

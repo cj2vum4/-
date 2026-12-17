@@ -15,6 +15,7 @@ import { dateOfCode } from "@/lib/online/date-code";
 import { metaForCode } from "@/lib/online/meta";
 import type { HostCatalog, HostClue, OnlineHostSnapshot, UnlockDef } from "@/lib/online/types";
 import { CircleBoard } from "../../circle";
+import { ManzaiHost } from "../../manzai/host";
 import { HostPokerPanel } from "../../poker";
 import { RichText } from "../../rich-text";
 
@@ -45,7 +46,11 @@ export function HostConsole({ code }: { code: string }) {
   return (
     <div className={meta.theme}>
       {pin ? (
+        meta.id === "manzai" ? (
+          <ManzaiHost code={code} pin={pin} onLogout={() => (clearHostPin(code), setPin(""))} />
+        ) : (
         <Console code={code} pin={pin} onLogout={() => (clearHostPin(code), setPin(""))} />
+        )
       ) : (
         <PinGate code={code} onPin={(p) => (saveHostPin(code, p), setPin(p))} />
       )}
@@ -216,7 +221,7 @@ function Console({ code, pin, onLogout }: { code: string; pin: string; onLogout:
   );
 }
 
-type Act = (body: Record<string, unknown>, done?: string) => Promise<void>;
+export type Act = (body: Record<string, unknown>, done?: string) => Promise<void>;
 
 function FlowTab({
   code,
@@ -670,7 +675,7 @@ function ClueCard({
   );
 }
 
-function PlayersTab({
+export function PlayersTab({
   code,
   snap,
   catalog,
@@ -739,7 +744,7 @@ function PlayersTab({
   );
 }
 
-function BroadcastTab({
+export function BroadcastTab({
   snap,
   catalog,
   busy,

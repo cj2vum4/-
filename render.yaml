@@ -27,5 +27,8 @@ services:
         sync: false
       - key: ONLINE_SHEET_TIANCAI
         sync: false
+      # 滿載而歸：內容是加密的，沒有這把金鑰就只有這個劇本打不開（值在打包內容那台電腦的 .env.local）
+      - key: MANZAI_CONTENT_KEY
+        sync: false
       - key: NODE_VERSION
         value: "22"

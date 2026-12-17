@@ -44,7 +44,7 @@
 
 ## 首頁與主持人秘密入口
 
-首頁 `/` 是「海星劇本殺」，列出所有劇本（瘋兔子、九爺、天才在左我在右），點進去的畫面都只有玩家端。
+首頁 `/` 是「海星劇本殺」，列出所有劇本（瘋兔子、九爺、天才在左我在右、滿載而歸），點進去的畫面都只有玩家端。
 劇本清單在 `src/lib/catalog.ts`，新增劇本時加一筆（玩家入口、主持人入口、配色）。
 
 **主持人入口藏在首頁上方的金色鑰匙孔海星（主視覺）裡**：**手指按住海星不放，繞著它畫 3 圈**（順時針或逆時針都可以，一筆 10 秒內），
@@ -86,7 +86,20 @@ Supabase 表裡，玩家打開原始碼就能看完整本。現在劇本內容�
 - **測試**：`ONLINE_FENGTUZ_MOCK=1` 啟動後跑 `npm run test:online`；`npm run check:leaks` 也會檢查劇本內容沒進前端。
 - **OCR 工具**：`tools/online/ocr_batch.py`（舊的批次 OCR 腳本，加 `--no-upload` 只產生 JSON，不再上傳 Supabase）。
 
-> ⚠ 這個 repo 是 public，`content/online/` 的內容在 GitHub 上看得到（原本在 starfishlarp 也一樣公開）。
+### 滿載而歸（機制陣營本）
+
+跟另外兩本不同，這本是一張會自動結算的牌桌，有自己的規則引擎與畫面，但共用開場、選角、主持密碼與廣播。
+
+- **內容是加密的**：`content/online/manzai/content.enc`。這個 repo 是公開的，所以劇本原文不進 repo，
+  程式碼、測試、註解也不寫劇情。解密用環境變數 `MANZAI_CONTENT_KEY`，Render 與本機要同一把。
+- **改劇本之後重新打包**：`npm run content:manzai`（第一次要指定來源：`npm run content:manzai -- <劇本資料夾>`，
+  之後路徑與金鑰都記在 `.env.local`），再把新的 `content.enc` commit、push。
+- **程式**：`src/lib/online/manzai/`（`game.ts` 規則、`content.ts` 解密、`types.ts` 前後端共用型別）、
+  `src/app/online/manzai/`（玩家端、主持台）、玩家操作走 `POST /api/online/{代碼}/game`。
+- **存檔**：進行中先記在記憶體，2 秒後合併寫進 Google Sheet；寫不進去會自動重試並在主持台提示。
+- **測試**：啟動後跑 `npm run test:manzai`，會走完整場五人流程，檢查帳務，並確認每一步玩家收到的資料沒有提早洩漏。
+
+> ⚠ 這個 repo 是 public，瘋兔子與天才在左在 `content/online/` 的內容在 GitHub 上看得到（原本在 starfishlarp 也一樣公開）。
 > 這次改動擋的是「現場玩家從網頁偷看」；若要連 repo 都不留內容，下一步是把內容搬到私有儲存（例如同一份 Google Sheet）。
 
 ---

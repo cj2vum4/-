@@ -40,26 +40,29 @@ export async function onlineApi<T>(
 const hostKey = (code: string) => `online:host:${code}`;
 const playerKey = (code: string) => `online:player:${code}`;
 
-function read<T>(key: string): T | null {
+type Where = "device" | "tab";
+const box = (where: Where) => (where === "tab" ? window.sessionStorage : window.localStorage);
+
+function read<T>(key: string, where: Where = "device"): T | null {
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = box(where).getItem(key);
     return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
   }
 }
 
-function write(key: string, value: unknown) {
+function write(key: string, value: unknown, where: Where = "device") {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    box(where).setItem(key, JSON.stringify(value));
   } catch {
     /* 無痕模式寫不進去就算了，重新整理後再輸入一次 */
   }
 }
 
-function remove(key: string) {
+function remove(key: string, where: Where = "device") {
   try {
-    window.localStorage.removeItem(key);
+    box(where).removeItem(key);
   } catch {
     /* 同上 */
   }
@@ -69,9 +72,20 @@ export const saveHostPin = (code: string, pin: string) => write(hostKey(code), {
 export const loadHostPin = (code: string) => read<{ pin: string }>(hostKey(code))?.pin ?? "";
 export const clearHostPin = (code: string) => remove(hostKey(code));
 
-export const saveIdentity = (id: OnlinePlayerIdentity) => write(playerKey(id.code), id);
-export const loadIdentity = (code: string) => read<OnlinePlayerIdentity>(playerKey(code));
-export const clearIdentity = (code: string) => remove(playerKey(code));
+/**
+ * 玩家身分同時記在這個分頁（sessionStorage）與這台裝置（localStorage），讀的時候分頁優先。
+ * 一個人開五個分頁測試時，每個分頁才會維持自己的角色。
+ */
+export const saveIdentity = (id: OnlinePlayerIdentity) => {
+  write(playerKey(id.code), id);
+  write(playerKey(id.code), id, "tab");
+};
+export const loadIdentity = (code: string) =>
+  read<OnlinePlayerIdentity>(playerKey(code), "tab") ?? read<OnlinePlayerIdentity>(playerKey(code));
+export const clearIdentity = (code: string) => {
+  remove(playerKey(code));
+  remove(playerKey(code), "tab");
+};
 
 /**
  * 輪詢狀態。與九爺同樣的理由用輪詢：任何部署環境都能跑，
@@ -98,6 +112,12 @@ function usePoll<T>(fetcher: (signal: AbortSignal) => Promise<T | null>, interva
     }
   }, []);
 
+  /** 操作完直接換上新狀態；還在路上的輪詢是舊資料，丟掉才不會蓋回去 */
+  const replace = useCallback((next: T) => {
+    abortRef.current?.abort();
+    setData(next);
+  }, []);
+
   useEffect(() => {
     if (!enabled) return;
     let timer: ReturnType<typeof setInterval> | null = null;
@@ -120,19 +140,19 @@ function usePoll<T>(fetcher: (signal: AbortSignal) => Promise<T | null>, interva
     };
   }, [enabled, intervalMs, refresh]);
 
-  return { data, setData, error, refresh };
+  return { data, setData: replace, error, refresh };
 }
 
-export function useOnlineHost(code: string, pin: string) {
+export function useOnlineHost(code: string, pin: string, intervalMs = 2500) {
   return usePoll<OnlineHostSnapshot>(
     async (signal) =>
       (await onlineApi<{ host: OnlineHostSnapshot }>(`/${code}/state`, { pin, signal })).host,
-    2500,
+    intervalMs,
     Boolean(pin),
   );
 }
 
-export function useOnlinePlayer(identity: OnlinePlayerIdentity | null) {
+export function useOnlinePlayer(identity: OnlinePlayerIdentity | null, intervalMs = 3000) {
   const revRef = useRef(0);
   const poll = usePoll<OnlinePlayerSnapshot>(
     async (signal) => {
@@ -145,7 +165,7 @@ export function useOnlinePlayer(identity: OnlinePlayerIdentity | null) {
       revRef.current = r.player.rev;
       return r.player;
     },
-    3000,
+    intervalMs,
     Boolean(identity),
   );
   return poll;

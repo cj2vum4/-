@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 export interface TabDef {
   id: string;
@@ -26,6 +26,7 @@ export function AppShell({
   active,
   onTabChange,
   wide = false,
+  scrollKey,
 }: {
   header: ReactNode;
   children: ReactNode;
@@ -36,14 +37,20 @@ export function AppShell({
   onTabChange: (id: string) => void;
   /** 主持台在筆電上用，內容多，放寬版面 */
   wide?: boolean;
+  /** 這個值一變，內容區就捲回最上面（例如遊戲走到下一步） */
+  scrollKey?: string;
 }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scrollKey !== undefined) scroller.current?.scrollTo(0, 0);
+  }, [scrollKey]);
   return (
     <div className={`app-shell mx-auto w-full ${wide ? "max-w-3xl" : "max-w-lg"}`}>
       <header className="shrink-0 border-b border-line/60 bg-lacquer/90 px-4 py-2.5 backdrop-blur">
         {header}
       </header>
 
-      <div className="app-scroll px-4 py-3">{children}</div>
+      <div ref={scroller} className="app-scroll px-4 py-3">{children}</div>
 
       {footer ? (
         <div className="shrink-0 border-t border-line/60 bg-lacquer/95 px-4 py-2.5 backdrop-blur">

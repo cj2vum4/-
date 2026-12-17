@@ -19,6 +19,13 @@ export const ONLINE_META: Record<
     theme: "theme-tiancai",
     prefix: "TC-",
   },
+  manzai: {
+    title: "滿載而歸",
+    tagline: "5 人・1999 港邊機制陣營・招股、出海、表決",
+    players: "5 人",
+    theme: "theme-manzai",
+    prefix: "MZ-",
+  },
 };
 
 export function metaForCode(code: string) {

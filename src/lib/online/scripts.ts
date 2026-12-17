@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadFengtuzClues } from "./fengtuz-cards";
+import { manzaiContent } from "./manzai/content";
+import { phasesOf } from "./manzai/game";
+import type { RoleId } from "./manzai/types";
+import { metaForCode, ONLINE_META } from "./meta";
 import type {
   BroadcastTemplate,
   ClueGroup,
@@ -136,9 +140,44 @@ function buildFengtuz(): ScriptDef {
   };
 }
 
+/** 滿載而歸：角色本與手冊走共用的架構，牌桌本身在 manzai/ */
+function buildManzai(): ScriptDef {
+  const c = manzaiContent();
+  return {
+    id: "manzai",
+    title: c.title,
+    codePrefix: ONLINE_META.manzai.prefix,
+    roles: c.roles.map(({ id, name, desc, hint }) => ({ id, name, desc, hint })),
+    phases: phasesOf(c).map((name) => ({ name, desc: "" })),
+    groups: [],
+    unlocks: [],
+    templates: c.templates,
+    handbook: c.handbook,
+    announcePhase: false,
+    selfUnlock: false,
+    foldPastClues: false,
+    async loadClues() {
+      return { clues: [] };
+    },
+    docsFor(roleId) {
+      const list = (c.docs[roleId as RoleId] ?? []).map((d) => ({
+        id: d.id,
+        book: c.title,
+        title: d.title,
+        unlockAny: [d.id],
+        body: d.body,
+        // 最後那一段的存在本身就是劇透，開放前連標題都不給
+        ...(d.id === "LAST" ? { secretUntil: "LAST" } : {}),
+      }));
+      return { hint: "", list };
+    },
+  };
+}
+
 const builders: Record<OnlineScriptId, () => ScriptDef> = {
   fengtuz: buildFengtuz,
   tiancai: buildTiancai,
+  manzai: buildManzai,
 };
 
 export const ONLINE_SCRIPT_IDS = Object.keys(builders) as OnlineScriptId[];
@@ -160,10 +199,8 @@ export function getScript(id: OnlineScriptId): ScriptDef {
 
 /** 依場次代碼前綴反查劇本 */
 export function scriptForCode(code: string): OnlineScriptId | null {
-  for (const id of ONLINE_SCRIPT_IDS) {
-    if (code.startsWith(getScript(id).codePrefix)) return id;
-  }
-  return null;
+  // 用 meta 而不是 getScript：某個劇本的內容打不開時，其他劇本不能跟著壞
+  return metaForCode(code)?.id ?? null;
 }
 
 /** 線索依分組整理：先照劇本定義的順序，線索帶了定義以外的分組就接在後面 */

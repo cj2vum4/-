@@ -6,7 +6,9 @@
  * content/online/ 底下，由伺服器依身分挑出該給的部分再回傳。
  */
 
-export type OnlineScriptId = "fengtuz" | "tiancai";
+import type { HostGame, PlayerGame } from "./manzai/types";
+
+export type OnlineScriptId = "fengtuz" | "tiancai" | "manzai";
 
 export interface OnlineRole {
   id: string;
@@ -142,6 +144,8 @@ export interface OnlineHostSnapshot {
   circle?: CircleView | null;
   /** 有這個欄位的劇本，線索分頁依幕摺疊：本幕展開，前面與後面幾幕收起來 */
   clueGroups?: PlayerClueGroup[];
+  /** 滿載而歸的牌桌 */
+  game?: HostGame;
 }
 
 /**
@@ -276,6 +280,8 @@ export interface OnlinePlayerSnapshot {
   poker?: PlayerPoker;
   /** 飛昇法陣線索發給這個玩家之後才有 */
   circle?: CircleView;
+  /** 滿載而歸的牌桌（只有這個玩家看得到的部分） */
+  game?: PlayerGame;
 }
 
 /** 玩家選角畫面用：角色公開資訊與是否已被選走 */

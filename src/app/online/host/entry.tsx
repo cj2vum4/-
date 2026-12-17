@@ -14,7 +14,7 @@ export function HostEntry() {
   const router = useRouter();
   const params = useSearchParams();
   const initial = params.get("script");
-  const [script, setScript] = useState<OnlineScriptId>(initial === "fengtuz" ? "fengtuz" : "tiancai");
+  const [script, setScript] = useState<OnlineScriptId>(initial && initial in ONLINE_META ? (initial as OnlineScriptId) : "tiancai");
   const [pin, setPin] = useState("");
   const [date, setDate] = useState(todayKey());
   const [resumeDate, setResumeDate] = useState(todayKey());

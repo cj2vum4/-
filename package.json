@@ -16,7 +16,9 @@
     "test:ui": "node tests/ui-smoke.mjs",
     "check:leaks": "node scripts/check-leaks.mjs",
     "archive:show": "node --env-file=.env.local --experimental-strip-types scripts/show-archive.mjs",
-    "test:online": "node tests/online.test.mjs"
+    "test:online": "node tests/online.test.mjs",
+    "test:manzai": "node tests/manzai.test.mjs",
+    "content:manzai": "node tools/online/build-manzai-content.mjs"
   },
   "dependencies": {
     "googleapis": "^174.0.1",

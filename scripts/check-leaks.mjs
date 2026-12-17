@@ -12,8 +12,10 @@
  *   2. 21 張線索卡的編號（洩漏就等於公布答案，舉報必中）
  *   3. 故事復盤的內容（那是結局，開場前就看得到等於整場白玩）
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { createDecipheriv } from "node:crypto";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 
 const CHUNK_DIR = ".next/static/chunks";
 
@@ -48,6 +50,21 @@ const findings = [];
  * 與上面不同，這裡檢查全部 chunk——主持台也是瀏覽器，內容一樣只能經過 API 取得。
  */
 const ONLINE_CONTENT = ["雍九", "蒼語山", "昨日救贖", "UNLOCK-BOOK2", "廖向冬", "陸渺渺", "林音", "FT-ACT"];
+
+/**
+ * 《滿載而歸》的內容是加密的，這個 repo 又是公開的，所以要比對的字也不寫在這裡，
+ * 從加密內容檔讀（需要 .env.local 的 MANZAI_CONTENT_KEY，沒有就跳過並提醒）。
+ */
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+if (process.env.MANZAI_CONTENT_KEY) {
+  const raw = Buffer.from(readFileSync("content/online/manzai/content.enc", "utf8"), "base64");
+  const d = createDecipheriv("aes-256-gcm", Buffer.from(process.env.MANZAI_CONTENT_KEY, "hex"), raw.subarray(0, 12));
+  d.setAuthTag(raw.subarray(12, 28));
+  const content = JSON.parse(gunzipSync(Buffer.concat([d.update(raw.subarray(28)), d.final()])).toString("utf8"));
+  ONLINE_CONTENT.push(...content.secrets.bundle);
+} else {
+  console.warn("⚠ 沒有 MANZAI_CONTENT_KEY，這次沒有檢查《滿載而歸》的內容");
+}
 
 for (const name of files) {
   const path = join(CHUNK_DIR, name);

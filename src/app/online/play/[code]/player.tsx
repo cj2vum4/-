@@ -16,6 +16,7 @@ import { dateOfCode } from "@/lib/online/date-code";
 import { metaForCode } from "@/lib/online/meta";
 import type { CircleOp, OnlineLobby, OnlinePlayerIdentity, OnlinePlayerSnapshot, PlayerClue, PlayerClueGroup } from "@/lib/online/types";
 import { CircleBoard } from "../../circle";
+import { ManzaiPlayer } from "../../manzai/player";
 import { PlayerPokerTable } from "../../poker";
 import { RichText } from "../../rich-text";
 
@@ -25,7 +26,10 @@ export function PlayerApp({ code }: { code: string }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setIdentity(loadIdentity(code));
+    const saved = loadIdentity(code);
+    // 滿載而歸：專屬連結指定了別的角色，就讓這個分頁重新入場，一台電腦才能同時開好幾個角色測試
+    const want = metaForCode(code)?.id === "manzai" ? new URLSearchParams(window.location.search).get("role") : null;
+    setIdentity(want && saved && saved.roleId !== want ? null : saved);
     setReady(true);
   }, [code]);
 
@@ -38,10 +42,12 @@ export function PlayerApp({ code }: { code: string }) {
   }
   if (!ready) return null;
 
+  // 滿載而歸是一張牌桌，畫面自己一套；其他劇本共用線索版面
+  const Room = meta.id === "manzai" ? ManzaiPlayer : Panel;
   return (
     <div className={meta.theme}>
       {identity ? (
-        <Panel
+        <Room
           identity={identity}
           onLeave={() => {
             clearIdentity(code);

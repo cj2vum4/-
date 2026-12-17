@@ -119,7 +119,8 @@ button {
  * 等 class 會自動換成該劇本的顏色，元件不用各寫一套。 */
 
 .theme-fengtuz,
-.theme-tiancai {
+.theme-tiancai,
+.theme-manzai {
   background-color: var(--color-ink);
   min-height: 100dvh;
 }
@@ -148,4 +149,84 @@ button {
   --color-gold-soft: #ecd9b8;
   --color-muted: #948bab;
   background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(126, 94, 200, 0.16), transparent 70%);
+}
+
+/* 滿載而歸：1999 年的港邊夜色——墨綠的海、海產店的燈泡、紅色塑膠桌巾 */
+.theme-manzai {
+  --color-ink: #06141a;
+  --color-lacquer: #0a1c23;
+  --color-panel: #0f2730;
+  --color-panel-2: #16333d;
+  --color-line: #28505c;
+  --color-gold: #f2b33d;
+  --color-gold-soft: #ffdc92;
+  --color-vermilion: #d94a38;
+  --color-vermilion-soft: #ff8a75;
+  --color-jade: #5fbf9f;
+  --color-jade-soft: #98e0c5;
+  --color-paper: #f5ecd9;
+  --color-muted: #93adb3;
+  background-image:
+    radial-gradient(ellipse 70% 40% at 50% -8%, rgba(242, 179, 61, 0.2), transparent 70%),
+    radial-gradient(ellipse 100% 30% at 50% 108%, rgba(217, 74, 56, 0.2), transparent 70%);
+}
+
+/* 鄉親卡：泛黃的紙卡，跟深色桌面拉開 */
+.mz-card {
+  color: #2c2118;
+  background: linear-gradient(160deg, #fbf3df, #efdfbd);
+  border: 1px solid #c9ad78;
+  box-shadow: 0 2px 0 #a98d5c, 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+.mz-card-back {
+  color: #f5ecd9;
+  background: linear-gradient(160deg, #23323a, #141f25);
+  border: 1px solid #4b636c;
+}
+/* 公告板：綠色黑板 */
+.mz-board {
+  color: #eef4e6;
+  background: radial-gradient(ellipse at 30% 20%, #2c5a48, #1d4034 70%);
+  border: 6px solid #7b5330;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45);
+}
+.mz-packet {
+  color: #ffe6a8;
+  background: radial-gradient(circle at 50% 0, #e65743, #b02a1d 75%);
+  border: 1px solid #f2b33d;
+}
+.mz-letter {
+  color: #5a2438;
+  background: repeating-linear-gradient(#fff0f4 0 31px, #f4c6d3 31px 32px);
+  /* 內距 12px，線往下推到字的底下 */
+  background-position: 0 10px;
+  line-height: 32px;
+}
+.mz-notice {
+  color: #23201a;
+  background: #f3ead2;
+  border: 3px double #a52a1f;
+}
+/* 話術牌 */
+.mz-tactic {
+  color: #fff3d6;
+  background: linear-gradient(150deg, #bf3d2d, #8a2318);
+  border: 1px solid #f2b33d88;
+}
+.mz-tactic[data-on="true"] {
+  color: #2c1a05;
+  background: linear-gradient(150deg, #ffdc92, #f2b33d);
+  border-color: #fff3d6;
+}
+
+@keyframes mz-ring {
+  0%, 60%, 100% { transform: rotate(0); }
+  10%, 30%, 50% { transform: rotate(-9deg); }
+  20%, 40% { transform: rotate(9deg); }
+}
+.mz-ring {
+  animation: mz-ring 1.1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mz-ring { animation: none; }
 }

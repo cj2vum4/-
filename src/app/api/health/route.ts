@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { diagnoseCredentials } from "@/lib/store/credentials";
 import { schemaMismatchTabs } from "@/lib/store/sheets";
+import { manzaiContentStatus } from "@/lib/online/manzai/content";
 import { onlineSheetId } from "@/lib/online/store";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +61,7 @@ export async function GET() {
         online: {
           fengtuz: describeOnlineSheet(onlineSheetId("fengtuz"), spreadsheetId),
           tiancai: describeOnlineSheet(onlineSheetId("tiancai"), spreadsheetId),
+          manzai: `${manzaiContentStatus()}；${describeOnlineSheet(onlineSheetId("manzai"), spreadsheetId)}`,
         },
         problems,
         hint: usingSheets

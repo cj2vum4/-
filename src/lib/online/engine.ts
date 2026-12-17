@@ -3,6 +3,10 @@ import { GameError } from "../errors";
 import { codeForDate, parseDateKey, todayKey } from "./date-code";
 import { applyCircleOp, circleLog, circleNames, CircleError, dreamRows, emptyCircle } from "./circle";
 import { freshDeck, isCard, shuffled } from "./poker";
+import { manzaiContent } from "./manzai/content";
+import { hostOp, hostView, newManzai, phasesOf, playerOp, playerView, unlocksFor } from "./manzai/game";
+import type { HostOp, PlayerOp, RoleId } from "./manzai/types";
+import { ONLINE_META } from "./meta";
 import { imageNames } from "./rich";
 import { getScript, groupsOf, ONLINE_SCRIPT_IDS, scriptForCode, type DocDef, type ScriptDef } from "./scripts";
 import { getOnlineStore, type OnlineSession } from "./store";
@@ -45,6 +49,8 @@ const g = globalThis as unknown as {
   __onlineLocks?: Map<string, Promise<unknown>>;
   __onlineSeen?: Map<string, number>;
   __onlineSecret?: string;
+  __onlineSaves?: Map<string, ReturnType<typeof setTimeout>>;
+  __onlineSaveErrors?: Set<string>;
 };
 const cache: Map<string, OnlineSession> = (g.__onlineCache ??= new Map());
 const locks: Map<string, Promise<unknown>> = (g.__onlineLocks ??= new Map());
@@ -122,6 +128,12 @@ function mutate<T>(code: string, fn: (s: OnlineSession) => T): Promise<T> {
     const result = fn(draft);
     draft.rev += 1;
     draft.updatedAt = now();
+    if (draft.manzai) {
+      // 這個劇本的最新狀態在記憶體裡（見 saveSoon），寫入失敗不能把它丟掉
+      cache.set(code, draft);
+      saveSoon(code);
+      return result;
+    }
     try {
       await storeFor(code).save(draft);
     } catch (err) {
@@ -131,6 +143,38 @@ function mutate<T>(code: string, fn: (s: OnlineSession) => T): Promise<T> {
     cache.set(code, draft);
     return result;
   });
+}
+
+/**
+ * 《滿載而歸》先改記憶體就回應，試算表稍後再寫（mutate 會走到這裡）。
+ * 五個人會同時連續操作，每一下都等 Google Sheet 會很頓，也會撞到每分鐘寫入上限。
+ * 伺服器在這一小段時間內被重啟時，最多掉最後幾秒的操作。
+ */
+const SAVE_DELAY_MS = 2000;
+const saveTimers: Map<string, ReturnType<typeof setTimeout>> = (g.__onlineSaves ??= new Map());
+const saveErrors: Set<string> = (g.__onlineSaveErrors ??= new Set());
+
+function saveSoon(code: string, delay = SAVE_DELAY_MS) {
+  if (saveTimers.has(code)) return;
+  saveTimers.set(
+    code,
+    setTimeout(() => {
+      saveTimers.delete(code);
+      void withLock(code, async () => {
+        const s = cache.get(code);
+        if (!s) return;
+        try {
+          await storeFor(code).save(s);
+          saveErrors.delete(code);
+        } catch (err) {
+          // 記憶體裡的才是最新的，不能丟；主持台會看到提醒，過一會兒再試
+          console.error("[線上主持] 場次寫入失敗", code, err);
+          saveErrors.add(code);
+          saveSoon(code, 15_000);
+        }
+      });
+    }, delay),
+  );
 }
 
 // ---------------- 主持人 ----------------
@@ -162,6 +206,7 @@ export async function createOnlineSession(
       unlocks: {},
       broadcasts: [],
       seats: {},
+      ...(script === "manzai" ? { manzai: newManzai(manzaiContent()) } : {}),
       createdAt: t,
       updatedAt: t,
       rev: 1,
@@ -178,7 +223,7 @@ async function sessionsOn(date: string, script?: OnlineScriptId): Promise<Online
   const found: OnlineSession[] = [];
   for (const id of script ? [script] : ONLINE_SCRIPT_IDS) {
     try {
-      found.push(await load(codeForDate(getScript(id).codePrefix, key)));
+      found.push(await load(codeForDate(ONLINE_META[id].prefix, key)));
     } catch (err) {
       if (!(err instanceof GameError && err.code === "SESSION_NOT_FOUND")) throw err;
     }
@@ -188,7 +233,7 @@ async function sessionsOn(date: string, script?: OnlineScriptId): Promise<Online
 
 /** 主持人用「日期＋劇本」找回場次代碼（密碼由呼叫端接著驗） */
 export function hostCodeFor(script: OnlineScriptId, date: string): string {
-  return codeForDate(getScript(script).codePrefix, requireDateKey(date));
+  return codeForDate(ONLINE_META[script].prefix, requireDateKey(date));
 }
 
 /**
@@ -251,6 +296,7 @@ export async function hostSnapshot(code: string): Promise<OnlineHostSnapshot> {
     poker: s.poker ?? null,
     ...(widgetClueId(all, "circle") ? { circle: circleView(def, s.circle) } : {}),
     ...(clueGroups ? { clueGroups } : {}),
+    ...(s.manzai ? { game: hostView(s.manzai, manzaiContent(), saveErrors.has(code)) } : {}),
   };
 }
 
@@ -322,6 +368,8 @@ export async function hostAction(code: string, a: HostAction): Promise<void> {
 
   await mutate(code, (s) => {
     if (a.action !== "end") assertActive(s);
+    // 滿載而歸的步驟由自己的引擎控制，不能從這裡跳階段
+    if (s.manzai && (a.action === "phase" || a.action === "unlock")) throw new GameError("BAD_REQUEST", "請用流程分頁的「下一步」");
     switch (a.action) {
       case "phase": {
         const target = Math.trunc(Number(a.phase));
@@ -408,6 +456,28 @@ export async function hostAction(code: string, a: HostAction): Promise<void> {
         throw new GameError("BAD_REQUEST", "未知的操作");
     }
   });
+}
+
+// ---------------- 滿載而歸 ----------------
+
+function manzaiOf(s: OnlineSession) {
+  assertActive(s);
+  if (!s.manzai) throw new GameError("BAD_REQUEST", "這個劇本沒有這個操作");
+  return s.manzai;
+}
+
+export function hostGame(code: string, op: HostOp): Promise<void> {
+  return mutate(code, (s) => {
+    const m = manzaiOf(s);
+    const c = manzaiContent();
+    hostOp(m, c, op);
+    s.unlocks = unlocksFor(m.game);
+    s.phase = phasesOf(c).indexOf(c.steps[m.game.step].phase);
+  });
+}
+
+export function playerGame(code: string, roleId: string, op: PlayerOp): Promise<void> {
+  return mutate(code, (s) => playerOp(manzaiOf(s), manzaiContent(), roleId as RoleId, op));
 }
 
 // ---------------- 撲克牌局（瘋兔子第一幕） ----------------
@@ -796,6 +866,7 @@ export async function playerSnapshot(
     broadcasts: s.broadcasts,
     selfUnlock: def.selfUnlock,
     ...(def.foldPastClues ? { clueGroups: clueGroupsFor(def, s, [...all.values()]) } : {}),
+    ...(s.manzai ? { game: playerView(s.manzai, manzaiContent(), roleId as RoleId) } : {}),
     ...(clues.some((c) => c.widget === "poker") ? { poker: playerPokerView(def, s.poker, roleId) } : {}),
     ...(clues.some((c) => c.widget === "circle") ? { circle: circleView(def, s.circle) } : {}),
   };
